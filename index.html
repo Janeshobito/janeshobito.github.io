@@ -911,6 +911,32 @@ body.entered #scroll-hint { opacity:1; }
 .bst tr:nth-child(even) { background:rgba(14,17,28,.5); }
 .bst tr:hover { background:rgba(229,57,53,.06); }
 
+
+/* ═══════ ROBLOX PANEL (Shadow Illusion Studio) ═══════ */
+#p-rbx{width:128vw;background:var(--bg);display:flex;align-items:center;padding:0 7vw;gap:6vw;}
+.rbx-left{flex:0 0 min(38vw,460px);position:relative;z-index:2;}
+.rbx-title{font-family:var(--fd);font-size:clamp(44px,6.4vw,96px);line-height:.88;letter-spacing:.02em;color:var(--white);margin-bottom:16px;}
+.rbx-title .ol{color:transparent;-webkit-text-stroke:1px rgba(255,255,255,.3);}
+.rbx-title em{font-style:normal;color:var(--red);}
+.rbx-sub{font-size:14px;line-height:1.82;color:var(--muted);max-width:380px;}
+.rbx-links{display:flex;flex-direction:column;gap:9px;margin-top:24px;}
+.rbx-right{flex:1;position:relative;z-index:2;}
+.rbx-games-hd{font-family:var(--fd);font-size:clamp(34px,4.6vw,60px);line-height:.9;color:var(--white);margin-bottom:22px;}
+.rbx-card{max-width:440px;}
+.photo-slot{position:relative;height:210px;display:flex;align-items:center;justify-content:center;text-align:center;cursor:none;
+  border-bottom:1px dashed var(--red-bdr);
+  background:repeating-linear-gradient(135deg,rgba(255,255,255,.03) 0 8px,transparent 8px 16px);
+  font-size:10px;letter-spacing:.25em;text-transform:uppercase;color:var(--muted);line-height:2;}
+.photo-slot i{display:block;font-size:22px;color:var(--red);margin-bottom:6px;}
+.photo-slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;}
+.photo-slot.has-img img{display:block;}.photo-slot.has-img span{display:none;}
+.photo-slot input{display:none;}
+.rbx-card .pc-btns{margin-top:4px;}
+.fly-txt{font-size:13.5px;line-height:1.8;color:#c0c3d4;}
+.fly-txt h4{font-family:var(--fo);letter-spacing:2px;color:var(--red);margin:16px 0 6px;font-size:.9rem;text-transform:uppercase;}
+.fly-txt ul{padding-left:18px;}.fly-txt li{margin:3px 0;}
+.fly-txt table{width:100%;border-collapse:collapse;font-size:.82rem;margin-top:6px;}
+.fly-txt th,.fly-txt td{padding:8px 12px;text-align:left;border-bottom:1px solid #181b27;}.fly-txt th{background:#10131e;color:#dde;font-size:.72rem;text-transform:uppercase;letter-spacing:.5px;}
 </style>
 </head>
 <body>
@@ -936,8 +962,9 @@ body.entered #scroll-hint { opacity:1; }
     <li><a href="#" data-s="1">About</a></li>
     <li><a href="#" data-s="2">Projects</a></li>
     <li><a href="#" data-s="3">Novels</a></li>
-    <li><a href="#" data-s="4">Statement</a></li>
-    <li><a href="#" data-s="5">Contact</a></li>
+    <li><a href="#" data-s="4">Roblox</a></li>
+    <li><a href="#" data-s="5">Statement</a></li>
+    <li><a href="#" data-s="6">Contact</a></li>
   </ul>
 </nav>
 
@@ -987,8 +1014,9 @@ body.entered #scroll-hint { opacity:1; }
     <div class="h-ch" data-target="1"><span class="h-ch-num">01</span><span class="h-ch-tick"></span><span>About</span></div>
     <div class="h-ch" data-target="2"><span class="h-ch-num">02</span><span class="h-ch-tick"></span><span>Projects</span></div>
     <div class="h-ch" data-target="3"><span class="h-ch-num">03</span><span class="h-ch-tick"></span><span>Novels</span></div>
-    <div class="h-ch" data-target="4"><span class="h-ch-num">04</span><span class="h-ch-tick"></span><span>Statement</span></div>
-    <div class="h-ch" data-target="5"><span class="h-ch-num">05</span><span class="h-ch-tick"></span><span>Contact</span></div>
+    <div class="h-ch" data-target="4"><span class="h-ch-num">04</span><span class="h-ch-tick"></span><span>Roblox</span></div>
+    <div class="h-ch" data-target="5"><span class="h-ch-num">05</span><span class="h-ch-tick"></span><span>Statement</span></div>
+    <div class="h-ch" data-target="6"><span class="h-ch-num">06</span><span class="h-ch-tick"></span><span>Contact</span></div>
   </div>
 
   <div class="h-year">2025</div>
@@ -1352,12 +1380,76 @@ body.entered #scroll-hint { opacity:1; }
 <div class="panel div-panel"><div class="div-line"></div><div class="div-ghost">04</div></div>
 
 <!-- ════════════════════
+     CH — ROBLOX INTRO
+════════════════════ -->
+<div class="panel ch-panel" id="ch-rbx" style="background:var(--bg);">
+  <div class="ch-bg-letter" style="color:transparent;-webkit-text-stroke:1px rgba(229,57,53,.05);">R</div>
+  <div class="ch-center">
+    <div class="ch-tag">Chapter 04</div>
+    <div class="ch-name">
+      <span class="line" id="rb1" style="transform:translateY(110%);display:block;">ROBLOX</span>
+      <span class="line red" id="rb2" style="transform:translateY(110%);display:block;">STUDIO</span>
+    </div>
+    <div class="ch-sub">Shadow Illusion Studio — building flying,<br>racing and combat worlds on Roblox.</div>
+  </div>
+</div>
+
+<!-- ════════════════════
+     PANEL — ROBLOX
+════════════════════ -->
+<div class="panel" id="p-rbx">
+  <div class="rbx-left">
+    <p class="slbl">Roblox Studio</p>
+    <h2 class="rbx-title">SHADOW<br><span class="ol">ILLUSION</span><br><em>STUDIO</em></h2>
+    <p class="rbx-sub">Shadow Illusion Studio is a Roblox game studio. Our first experience, <strong style="color:rgba(255,255,255,.6);font-weight:400;">Fly to Victory</strong>, mixes superhero flight, futuristic racing and high-energy combat for up to 25 players.</p>
+    <div class="rbx-links">
+      <a class="con-row" href="https://www.roblox.com/share/g/314166400" target="_blank" rel="noopener">
+        <div class="con-ic"><i class="fab fa-instagram"></i></div>
+        <div><p class="con-lbl">Instagram</p><p class="con-val">Shadow Illusion Studio</p></div>
+      </a>
+      <a class="con-row" href="https://www.youtube.com/@shadowillusionstudio" target="_blank" rel="noopener">
+        <div class="con-ic"><i class="fab fa-youtube"></i></div>
+        <div><p class="con-lbl">YouTube</p><p class="con-val">@shadowillusionstudio</p></div>
+      </a>
+    </div>
+  </div>
+
+  <div class="rbx-right">
+    <p class="slbl">Studio Games</p>
+    <h2 class="rbx-games-hd">GAMES</h2>
+    <div class="proj-grid" style="grid-template-columns:minmax(0,440px);">
+      <div class="pc rbx-card">
+        <label class="pc-img-w photo-slot" id="fly-slot">
+          <img id="fly-photo" alt="Fly to Victory">
+          <span><i class="fas fa-image"></i>Game photo<br>Place image here</span>
+          <input type="file" accept="image/*" id="fly-file">
+        </label>
+        <div class="pc-body">
+          <p class="pc-eng">Roblox · Flying · Racing · PvP</p>
+          <h3 class="pc-title">FLY TO VICTORY</h3>
+          <p class="pc-desc">Race through the sky to the finish line, or fight in the arena with Heat Vision and boost. Customise your hero with outlines, capes and auras.</p>
+          <div class="pc-btns">
+            <button class="btn-o" onclick="openM('flyM')" style="font-size:9px;padding:7px 14px;"><i class="fas fa-book-open"></i> Read</button>
+            <a class="btn-o" href="Flytovictory.html" style="font-size:9px;padding:7px 14px;"><i class="fas fa-file-alt"></i> Game Design Document</a>
+            <a class="btn-r" href="https://www.roblox.com/share?code=02be7a110c91684f8ff988a095e035da&type=ExperienceDetails&stamp=1792472707499" target="_blank" rel="noopener" style="font-size:9px;padding:8px 16px;"><i class="fas fa-gamepad"></i> Game Link · Play</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="xhair" style="top:14%;right:4%;"></div>
+</div>
+
+<!-- DIVIDER -->
+<div class="panel div-panel"><div class="div-line"></div><div class="div-ghost">05</div></div>
+
+<!-- ════════════════════
      CH — STATEMENT INTRO
 ════════════════════ -->
 <div class="panel ch-panel" id="ch-stmt" style="background:var(--white);">
   <div class="ch-bg-letter" style="color:transparent;-webkit-text-stroke:1px rgba(0,0,0,.05);">S</div>
   <div class="ch-center">
-    <div class="ch-tag" style="color:var(--bg);opacity:.35;">Chapter 04</div>
+    <div class="ch-tag" style="color:var(--bg);opacity:.35;">Chapter 05</div>
     <div class="ch-name" style="color:var(--bg);">
       <span class="line" id="cs1" style="transform:translateY(110%);display:block;">NARRA</span>
       <span class="line" id="cs2" style="transform:translateY(110%);display:block;color:transparent;-webkit-text-stroke:2px var(--bg);">TIVE</span>
@@ -1492,7 +1584,7 @@ body.entered #scroll-hint { opacity:1; }
 </div>
 
 <!-- DIVIDER -->
-<div class="panel div-panel"><div class="div-line"></div><div class="div-ghost">05</div></div>
+<div class="panel div-panel"><div class="div-line"></div><div class="div-ghost">06</div></div>
 
 <!-- ════════════════════
      CH — CONTACT INTRO
@@ -1500,7 +1592,7 @@ body.entered #scroll-hint { opacity:1; }
 <div class="panel ch-panel" id="ch-con" style="background:var(--bg);">
   <div class="ch-bg-letter" style="color:transparent;-webkit-text-stroke:1px rgba(229,57,53,.05);">C</div>
   <div class="ch-center">
-    <div class="ch-tag">Chapter 05</div>
+    <div class="ch-tag">Chapter 06</div>
     <div class="ch-name">
       <span class="line" id="cc1" style="transform:translateY(110%);display:block;">CON</span>
       <span class="line red" id="cc2" style="transform:translateY(110%);display:block;">TACT</span>
@@ -1592,6 +1684,15 @@ body.entered #scroll-hint { opacity:1; }
 
 <!-- Beat Sheet -->
 <div id="beatM" class="modal"><div class="modal-box"><div class="modal-hdr"><h2>THE LAST CHOICE</h2><p>Narrative Beat Sheet</p><button class="modal-x" onclick="closeM('beatM')">×</button></div><div class="modal-body"><table class="bst"><thead><tr><th>Scene</th><th>Character</th><th>Dialogue / Action</th><th>Emotion</th><th>SFX / Visual</th></tr></thead><tbody><tr><td>AnswerCall</td><td>Ruby</td><td>"David! Where are you? We need to talk urgently..."</td><td>Panicked</td><td>Phone ringing, muffled city noise</td></tr><tr><td>AnswerCall</td><td>David</td><td>"I am at New York City, 'Main Street'."</td><td>Calm</td><td>High-angle shot of NYC traffic</td></tr><tr><td>Enter Store</td><td>Cashier</td><td>"That will be $5.99. Cash or card?"</td><td>Bored</td><td>Scanned beep, hum of fridge</td></tr><tr><td>Check the Room</td><td>David</td><td>"Ruby...?" (Thinking: Move. Just move...)</td><td>Terror</td><td>Fluorescent lights flicking on</td></tr><tr><td>Baseball Bat</td><td>Werewolf</td><td>[Deep, guttural snarl/growl]</td><td>Primal Fury</td><td>Claws clicking on tile</td></tr><tr><td>FightWerewolf</td><td>David</td><td>"I am sorry, Ruby... I couldn't find you..."</td><td>Grief</td><td>Slow-motion fade to black</td></tr><tr><td>Who are you</td><td>God</td><td>"I am God."</td><td>Ethereal</td><td>—</td></tr><tr><td>What Mistake</td><td>God</td><td>"It's not a mistake. It was for entertainment, you see."</td><td>Amused, Cruel</td><td>Soft chuckle, shimmer</td></tr><tr><td>Be the Hero</td><td>God</td><td>"Now, you must level up and climb the Tower."</td><td>Commanding</td><td>Digital "Ping" of UI</td></tr><tr><td>DodgeWolf</td><td>David</td><td>"Come at me... I'm David. I'm gonna survive no matter what."</td><td>Grit</td><td>Heavy shovel SFX</td></tr><tr><td>WhatsYourName</td><td>Linda</td><td>"M-My... my parents... they're gone... they died..."</td><td>Heartbroken</td><td>Soft sobbing</td></tr><tr><td>UseNewSkills</td><td>David</td><td>"Useful. Strong. And every time I kill, I get stronger."</td><td>Darkly Confident</td><td>Shadowy aura effect</td></tr></tbody></table></div></div></div>
+
+<!-- Fly to Victory — Read -->
+<div id="flyM" class="modal"><div class="modal-box"><div class="modal-hdr"><h2>FLY TO VICTORY</h2><p>Shadow Illusion Studio · Roblox</p><button class="modal-x" onclick="closeM('flyM')">×</button></div><div class="modal-body fly-txt">
+<h4>Overview</h4><p>Fly to Victory is a competitive multiplayer Roblox experience built around flying, racing, combat and character customisation. Players enter one shared queue (up to 25 players) and vote for a mode.</p>
+<h4>Modes</h4><ul><li><b>Race to Win</b> — a flying race to the finish line. 1st / 2nd / 3rd place earn 20,000 / 8,000 / 4,000 coins.</li><li><b>Fight to Death</b> — PvP in Map 2. Flight starts disabled: E activates flight, Q is Heat Vision, Shift is boost.</li></ul>
+<h4>Queue</h4><table><thead><tr><th>Setting</th><th>Value</th></tr></thead><tbody><tr><td>Maximum players</td><td>25</td></tr><tr><td>Waiting phase</td><td>10 seconds</td></tr><tr><td>Voting phase</td><td>20 seconds</td></tr></tbody></table>
+<h4>Customisation</h4><p>Character outlines, capes and auras. Visual only — they never change speed, damage or health.</p>
+<h4>Economy</h4><p>Coins are bought with Robux packages from 100 coins (5 Robux) up to 100,000 coins (5,000 Robux) and spent in the cosmetic shop.</p>
+</div></div></div>
 
 <!-- Video Modals -->
 <div id="trailerM" class="modal"><div class="modal-box"><div class="modal-hdr"><h2>WRATH OF THE NIGHT</h2><p>Official Trailer</p><button class="modal-x" onclick="closeM('trailerM')">×</button></div><div class="modal-vid"><video controls><source src="https://raw.githubusercontent.com/Janeshobito/janeshobito.github.io/main/myFolder/Wrath%20of%20the%20Night%20Trailer.mp4" type="video/mp4"></video></div></div></div>
@@ -1687,6 +1788,7 @@ const sections = [
   document.getElementById('ch-about'),
   document.getElementById('ch-proj'),
   document.getElementById('ch-nov'),
+  document.getElementById('ch-rbx'),
   document.getElementById('ch-stmt'),
   document.getElementById('ch-con'),
   document.getElementById('p-outro'),
@@ -1705,6 +1807,7 @@ navAs.forEach(a=>{
       document.getElementById('ch-about'),
       document.getElementById('ch-proj'),
       document.getElementById('ch-nov'),
+      document.getElementById('ch-rbx'),
       document.getElementById('ch-stmt'),
       document.getElementById('ch-con'),
     ];
@@ -1723,6 +1826,7 @@ document.querySelectorAll('.h-ch').forEach(item=>{
       document.getElementById('ch-about'),
       document.getElementById('ch-proj'),
       document.getElementById('ch-nov'),
+      document.getElementById('ch-rbx'),
       document.getElementById('ch-stmt'),
       document.getElementById('ch-con'),
     ];
@@ -1773,8 +1877,7 @@ function checkContactVideo() {
   curNumEl.textContent = secNums[active] || '01';
   navAs.forEach(a=>{
     const si=parseInt(a.dataset.s);
-    const match=(si===0&&active<=1)||(si===1&&active<=2&&active>=1)||(si===2&&active<=3&&active>=2)||
-                 (si===3&&active<=4&&active>=3)||(si===4&&active<=5&&active>=4)||(si===5&&active>=5);
+    const match=(si===6)?(active>=6):(active===si);
     a.classList.toggle('active', match);
   });
 
@@ -1819,6 +1922,7 @@ function watchAndAnimate(elId, targets){
 watchAndAnimate('ch-about', ['#ca1','#ca2']);
 watchAndAnimate('ch-proj',  ['#cp1','#cp2']);
 watchAndAnimate('ch-nov',   ['#cn1','#cn2','#cn3']);
+watchAndAnimate('ch-rbx',   ['#rb1','#rb2']);
 watchAndAnimate('ch-stmt',  ['#cs1','#cs2']);
 watchAndAnimate('ch-con',   ['#cc1','#cc2']);
 watchAndAnimate('p-outro',  ['#oo1','#oo2','#oo3']);
@@ -1881,6 +1985,14 @@ document.addEventListener('keydown', e=>{
   if(e.key==='Escape')
     document.querySelectorAll('.modal.open').forEach(m=>closeM(m.id));
 });
+/* Fly to Victory photo: paste an image URL below, or click the photo box to choose a file */
+const FLY_PHOTO = '';
+(function(){
+  var slot=document.getElementById('fly-slot'),img=document.getElementById('fly-photo'),inp=document.getElementById('fly-file');
+  function show(u){ img.src=u; slot.classList.add('has-img'); }
+  if(FLY_PHOTO) show(FLY_PHOTO);
+  inp.addEventListener('change',function(){ var f=inp.files[0]; if(f) show(URL.createObjectURL(f)); });
+})();
 // Explore More button
 document.getElementById('explore-btn').addEventListener('click', function(){
   var t = document.getElementById('ch-about');
