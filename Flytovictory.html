@@ -3,6 +3,350 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+/* Fly to Victory — intro + page transition
+ * Letter Flue style lettered tunnel (WebGL2 port, no libraries), a comic-style 90s sport
+ * coupe with a light-trail + exhaust-smoke system, and a manga burst reveal.
+ *   FTV.leave(url)  – call from index.html: plays the rush, flashes, then opens url
+ *   FTV.arrive()    – call at the top of Flytovictory.html: plays the intro and reveals the page
+ * The car is a hand-drawn illustration (generic 1990s boxy coupe), not a licensed model. */
+(function () {
+  var TAU = Math.PI * 2;
+  var LINES = ['FLY', 'TO', 'VICTORY'];
+  var BG = [0.027, 0.027, 0.039, 1], INK = [0.898, 0.224, 0.208, 1];
+  var active = null;
+
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function wrap(v, m) { return ((v % m) + m) % m; }
+  function ease(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+  function easeOut(t) { t = clamp(t, 0, 1); return 1 - Math.pow(1 - t, 3); }
+
+  /* ------------------------------------------------------------ shader ---- */
+  var VS = '#version 300 es\nin vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+  var FS = '#version 300 es\nprecision highp float;\n' +
+    'uniform sampler2D uTex;uniform vec2 uRes;uniform float uFocal;uniform float uTile;uniform float uTravel;uniform float uVel;\n' +
+    'uniform vec3 uView;uniform vec3 uViewRate;uniform float uShutter;uniform float uFar;uniform vec3 uWarp;uniform vec4 uBg;uniform vec4 uInk;\n' +
+    'out vec4 oc;\n#define SAMPLES 4\n#define WARP_WAVE 1.4\n' +
+    'struct Hit{vec2 st;vec2 xy;vec2 axis;float z;};\n' +
+    'Hit castRay(vec2 p,float tau){\n' +
+    ' float roll=uView.x+uViewRate.x*tau;float yaw=uView.y+uViewRate.y*tau;float pitch=uView.z+uViewRate.z*tau;\n' +
+    ' vec3 d=vec3(p,1.0);float c=cos(pitch);float s=sin(pitch);\n' +
+    ' d=vec3(d.x,c*d.y-s*d.z,s*d.y+c*d.z);c=cos(yaw);s=sin(yaw);\n' +
+    ' d=vec3(c*d.x+s*d.z,d.y,-s*d.x+c*d.z);c=cos(roll);s=sin(roll);\n' +
+    ' d.xy=vec2(c*d.x+s*d.y,-s*d.x+c*d.y);\n' +
+    ' float ax=abs(d.x);float ay=abs(d.y);vec3 h=d/max(max(ax,ay),1e-6);vec2 axis;\n' +
+    ' if(ay>=ax)axis=d.y<0.0?vec2(1.0,0.0):vec2(-1.0,0.0);else axis=d.x>0.0?vec2(0.0,1.0):vec2(0.0,-1.0);\n' +
+    ' float u=dot(h.xy,axis);u+=uWarp.x*sin(h.z*WARP_WAVE+uWarp.y+uWarp.z*tau);\n' +
+    ' Hit r;r.st=vec2(u*0.5+0.5,(h.z+uTravel+uVel*tau)/uTile);r.xy=h.xy;r.axis=axis;r.z=h.z;return r;}\n' +
+    'void main(){\n' +
+    ' vec2 p=(gl_FragCoord.xy-0.5*uRes)/uFocal;\n' +
+    ' Hit h0=castRay(p,0.0);vec2 dxy=dFdx(h0.xy);vec2 dyy=dFdy(h0.xy);float dzx=dFdx(h0.z);float dzy=dFdy(h0.z);\n' +
+    ' vec2 gx=vec2(0.5*dot(dxy,h0.axis),dzx/uTile);vec2 gy=vec2(0.5*dot(dyy,h0.axis),dzy/uTile);\n' +
+    ' float edge=max(abs(dzx)+abs(dzy),1e-5);\n' +
+    ' float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));\n' +
+    ' float cover=0.0;\n' +
+    ' for(int k=0;k<SAMPLES;k++){float tau=((float(k)+jitter)/float(SAMPLES)-0.5)*uShutter;Hit h=castRay(p,tau);\n' +
+    '  float ink=textureGrad(uTex,h.st,gx,gy).r;ink*=clamp((uFar-h.z)/edge,0.0,1.0);cover+=ink;}\n' +
+    ' cover/=float(SAMPLES);\n' +
+    ' vec3 rgb=uBg.rgb*(1.0-cover)+uInk.rgb*cover;oc=vec4(rgb,1.0);}';
+
+  function drawBlock(family) {
+    var TEX_W = 1024, ROW_H = 256, CAP = 0.76;
+    var cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+    var font = function (px) { ctx.font = '400 ' + px + 'px ' + family; };
+    font(100);
+    var capRatio = (ctx.measureText('H').actualBoundingBoxAscent || 72) / 100;
+    var capPx = CAP * ROW_H, fpx = capPx / capRatio;
+    font(fpx);
+    var met = LINES.map(function (l) {
+      var m = ctx.measureText(l);
+      var left = isFinite(m.actualBoundingBoxLeft) ? m.actualBoundingBoxLeft : 0;
+      var right = isFinite(m.actualBoundingBoxRight) ? m.actualBoundingBoxRight : m.width;
+      return { left: left, ink: Math.max(1, left + right) };
+    });
+    var widest = Math.max.apply(null, met.map(function (m) { return m.ink; }));
+    var sx = 0.935 * TEX_W / widest;
+    cv.width = TEX_W; cv.height = LINES.length * ROW_H;
+    font(fpx);
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.fillStyle = '#fff'; ctx.textBaseline = 'alphabetic';
+    LINES.forEach(function (l, i) {
+      ctx.setTransform(sx, 0, 0, 1, 0.02 * TEX_W, 0);
+      ctx.fillText(l, met[i].left, i * ROW_H + (ROW_H + capPx) / 2);
+    });
+    return cv;
+  }
+
+  function Tunnel(canvas, family) {
+    var gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
+    if (!gl) throw new Error('no webgl2');
+    function sh(t, s) { var o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }
+    var pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS));
+    gl.bindAttribLocation(pr, 0, 'p'); gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+    gl.useProgram(pr);
+    var vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    var block = drawBlock(family), rows = LINES.length;
+    var tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, block);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    var an = gl.getExtension('EXT_texture_filter_anisotropic');
+    if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+    var U = {};
+    ['uTex', 'uRes', 'uFocal', 'uTile', 'uTravel', 'uVel', 'uView', 'uViewRate', 'uShutter', 'uFar', 'uWarp', 'uBg', 'uInk'].forEach(function (n) { U[n] = gl.getUniformLocation(pr, n); });
+    gl.uniform1i(U.uTex, 0); gl.uniform1f(U.uShutter, 0.045); gl.uniform1f(U.uFar, 5.62 * Math.pow(2, 2));
+    gl.uniform4f(U.uBg, BG[0], BG[1], BG[2], BG[3]); gl.uniform4f(U.uInk, INK[0], INK[1], INK[2], INK[3]);
+    var pitch = 0.328 * 5, tile = pitch * rows;
+    var st = { time: 0, roll: 0, travel: wrap(((1 - 0.76) / 2 - 0.707) * pitch, tile), w: 1, h: 1 };
+    this.resize = function (w, h) { st.w = w; st.h = h; canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); gl.uniform2f(U.uRes, w, h); gl.uniform1f(U.uFocal, Math.min(w, h) * 0.5); };
+    this.frame = function (dt, gather, boost) {
+      st.time += dt; var t = st.time, sway = 0.3;
+      var yaw = sway * Math.sin(0.86 * t), pit = sway * 0.8 * Math.sin(0.69 * t);
+      var yr = sway * 0.86 * Math.cos(0.86 * t), pr2 = sway * 0.8 * 0.69 * Math.cos(0.69 * t);
+      var spin = -0.3; st.roll = wrap(st.roll + spin * dt, TAU);
+      var vel = 2 * gather * boost; st.travel = wrap(st.travel + vel * dt, tile);
+      gl.uniform1f(U.uTile, tile); gl.uniform1f(U.uTravel, st.travel); gl.uniform1f(U.uVel, vel);
+      gl.uniform3f(U.uView, st.roll, yaw, pit); gl.uniform3f(U.uViewRate, spin, yr, pr2);
+      gl.uniform3f(U.uWarp, 0.036, wrap(1.6 * t, TAU), 1.6);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+    this.dispose = function () { var e = gl.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); };
+  }
+
+  /* ----------------------------------------------------------- comic car ---- */
+  function poly(c, pts, fill, lw) {
+    c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+    c.closePath(); if (fill) { c.fillStyle = fill; c.fill(); } c.lineWidth = lw; c.strokeStyle = '#0a0a0a'; c.lineJoin = 'round'; c.stroke();
+  }
+  /* origin = bottom centre of the car (ground), units ~ px at scale 1 (car ≈ 300 wide) */
+  function drawCar(c, glow) {
+    var lw = 4;
+    c.save();
+    c.fillStyle = 'rgba(0,0,0,.55)'; c.beginPath(); c.ellipse(0, -2, 160, 13, 0, 0, TAU); c.fill();
+    // tyres
+    [[-134, -90], [90, 134]].forEach(function (x) { poly(c, [[x[0], -36], [x[1], -36], [x[1] + 2, -6], [x[0] - 2, -6]], '#15151b', lw); });
+    // body (lower)
+    poly(c, [[-142, -42], [-142, -80], [-134, -90], [134, -90], [142, -80], [142, -42], [130, -30], [-130, -30]], '#f3efe4', lw);
+    // cabin + rear glass
+    poly(c, [[-106, -90], [-86, -142], [86, -142], [106, -90]], '#f3efe4', lw);
+    poly(c, [[-94, -95], [-78, -134], [78, -134], [94, -95]], '#1b2130', 3);
+    c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 3; c.beginPath(); c.moveTo(-60, -128); c.lineTo(-30, -100); c.moveTo(-40, -130); c.lineTo(-18, -108); c.stroke();
+    // boot lip / small spoiler
+    poly(c, [[-118, -94], [118, -94], [112, -101], [-112, -101]], '#d9d4c5', 3);
+    // tail lights
+    c.save(); c.shadowColor = '#ff2a2a'; c.shadowBlur = glow;
+    poly(c, [[-138, -82], [-72, -82], [-72, -64], [-136, -62]], '#ff2a2a', 3);
+    poly(c, [[138, -82], [72, -82], [72, -64], [136, -62]], '#ff2a2a', 3); c.restore();
+    poly(c, [[-132, -76], [-80, -76], [-80, -72], [-132, -72]], '#ffd2d2', 1.5);
+    poly(c, [[132, -76], [80, -76], [80, -72], [132, -72]], '#ffd2d2', 1.5);
+    // plate
+    poly(c, [[-36, -70], [36, -70], [36, -48], [-36, -48]], '#fffdf8', 3);
+    c.fillStyle = '#e3262e'; c.font = '700 15px Bangers, Impact, sans-serif'; c.textAlign = 'center'; c.fillText('FTV·97', 0, -53);
+    // bumper + twin exhausts
+    poly(c, [[-134, -46], [134, -46], [126, -28], [-126, -28]], '#2a2a33', lw);
+    [-74, 74].forEach(function (x) { c.beginPath(); c.arc(x, -30, 9, 0, TAU); c.fillStyle = '#8a8a96'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#0a0a0a'; c.stroke(); c.beginPath(); c.arc(x, -30, 4.5, 0, TAU); c.fillStyle = '#0a0a0a'; c.fill(); });
+    // manga hatching on the shaded flank
+    c.strokeStyle = 'rgba(10,10,10,.55)'; c.lineWidth = 1.6; c.beginPath();
+    for (var i = 0; i < 9; i++) { c.moveTo(-140 + i * 6, -42); c.lineTo(-134 + i * 6, -58); c.moveTo(140 - i * 6, -42); c.lineTo(134 - i * 6, -58); }
+    c.stroke();
+    c.restore();
+  }
+
+  /* ---------------------------------------------------------------- show ---- */
+  var CSS = '#ftv-intro{position:fixed;inset:0;z-index:2147483000;background:#07070a;overflow:hidden;cursor:pointer}' +
+    '#ftv-intro canvas{position:absolute;inset:0;width:100%;height:100%;display:block}' +
+    '#ftv-intro .gl{opacity:0}' +
+    '#ftv-intro .tone{position:absolute;inset:0;background:radial-gradient(rgba(0,0,0,.65) 1.3px,transparent 1.8px) 0 0/7px 7px;mix-blend-mode:multiply;opacity:.5;pointer-events:none}' +
+    '#ftv-intro .vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 40%,rgba(0,0,0,.8) 100%);pointer-events:none}' +
+    '#ftv-intro .frame{position:absolute;inset:14px;border:6px solid #fffdf8;outline:3px solid #000;pointer-events:none}' +
+    '#ftv-intro .cap{position:absolute;left:34px;top:34px;background:#000;color:#fff;font:400 15px Bangers,Impact,sans-serif;letter-spacing:.22em;padding:6px 14px;border:2px solid #fff}' +
+    '#ftv-intro .car{position:absolute;right:34px;bottom:34px;background:#fffdf8;color:#000;font:400 13px Bangers,Impact,sans-serif;letter-spacing:.14em;padding:4px 10px;border:3px solid #000;box-shadow:4px 4px 0 #e53935;opacity:0}' +
+    '#ftv-intro .title{position:absolute;left:50%;top:36%;width:clamp(300px,48vw,660px);aspect-ratio:1.15;transform:translate(-50%,-50%) scale(0);display:grid;place-content:center;text-align:center;font-family:Bangers,Impact,sans-serif;line-height:.9;pointer-events:none}' +
+    '#ftv-intro .title i{position:absolute;inset:0;background:#000;clip-path:var(--star)}' +
+    '#ftv-intro .title i+i{inset:2.5%;background:#fffdf8}' +
+    '#ftv-intro .title span,#ftv-intro .title b{position:relative;font-weight:400;-webkit-text-stroke:3px #000;paint-order:stroke fill}' +
+    '#ftv-intro .title span{font-size:clamp(42px,8.5vw,96px);color:#14141a}' +
+    '#ftv-intro .title b{font-size:clamp(66px,14vw,168px);color:#e53935;text-shadow:5px 5px 0 #000}' +
+    '#ftv-intro .flash{position:absolute;inset:0;background:#fffdf8;opacity:0;pointer-events:none}' +
+    '#ftv-intro .ring{position:absolute;left:50%;top:50%;border-radius:50%;border:10px solid #fffdf8;outline:4px solid #000;opacity:0;pointer-events:none;transform:translate(-50%,-50%)}' +
+    '#ftv-intro .skip{position:absolute;right:34px;top:34px;background:#fffdf8;color:#000;border:3px solid #000;box-shadow:4px 4px 0 #e53935;font:400 15px Bangers,Impact,sans-serif;letter-spacing:.16em;padding:4px 12px;cursor:pointer}';
+
+  function star() {
+    var p = [], n = 16;
+    for (var i = 0; i < n * 2; i++) { var r = i % 2 ? 36 : 50, a = Math.PI * i / n; p.push((50 + r * Math.cos(a)).toFixed(1) + '% ' + (50 + r * Math.sin(a)).toFixed(1) + '%'); }
+    return 'polygon(' + p.join(',') + ')';
+  }
+
+  function loadFont() {
+    if (!document.getElementById('ftv-font')) {
+      var l = document.createElement('link'); l.id = 'ftv-font'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Bangers&display=swap';
+      (document.head || document.documentElement).appendChild(l);
+    }
+    if (!document.fonts || !document.fonts.load) return Promise.resolve();
+    return Promise.race([document.fonts.load('40px Bangers', 'FLYTOVICTORY'), new Promise(function (r) { setTimeout(r, 1500); })]).catch(function () {});
+  }
+
+  function Show(mode, url, fromIndex) {
+    if (active) return;
+    var o = document.createElement('div'); o.id = 'ftv-intro';
+    o.innerHTML = '<style>' + CSS + '</style><canvas class="gl"></canvas><canvas class="fx"></canvas><div class="tone"></div><div class="vig"></div><div class="frame"></div>' +
+      '<div class="cap">SHADOW ILLUSION STUDIO PRESENTS</div><div class="car">BMW M3 E36 · HORIZON EDITION · 1997</div>' +
+      '<div class="title" style="--star:' + star() + '"><i></i><i></i><span>FLY TO</span><b>VICTORY!</b></div><div class="ring"></div><div class="flash"></div>' +
+      '<button class="skip" type="button">SKIP ▸</button>';
+    document.documentElement.appendChild(o);
+    active = o;
+    var $ = function (s) { return o.querySelector(s); };
+    var glc = $('.gl'), fx = $('.fx'), fc = fx.getContext('2d'), title = $('.title'), flash = $('.flash'), ring = $('.ring'), carTag = $('.car');
+    var dpr = Math.min(window.devicePixelRatio || 1, 1.25), w = 1, h = 1, tun = null, raf = 0, done = false;
+    var off = (mode === 'arrive' && fromIndex) ? 1.9 : 0, scale = mode === 'leave' ? 1.6 : (fromIndex ? 1 : 1.15);
+    var T0 = performance.now(), last = T0, burst = false, tagged = false;
+    var parts = [], smoke = [], lastSmoke = 0, curT = 0, nav = false;
+    if (mode === 'arrive' && fromIndex) { flash.style.opacity = 1; }
+
+    function fit() {
+      w = window.innerWidth; h = window.innerHeight;
+      fx.width = w * dpr; fx.height = h * dpr;
+      if (tun) tun.resize(Math.round(w * dpr), Math.round(h * dpr));
+    }
+    window.addEventListener('resize', fit);
+
+    function finish() {
+      if (done) return; done = true; cancelAnimationFrame(raf);
+      window.removeEventListener('resize', fit); document.removeEventListener('keydown', key, true);
+      if (tun) tun.dispose();
+      if (o.parentNode) o.parentNode.removeChild(o);
+      active = null;
+    }
+    function go() {
+      if (mode === 'leave') { if (nav) return; nav = true; try { sessionStorage.setItem('ftv-from', '1'); } catch (e) {} location.href = url; return; }
+      if (curT >= 3.6) return;
+      T0 = performance.now() - ((3.65 - off) / scale) * 1000;
+    }
+    function key(e) {
+      if (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); go(); }
+      else { e.preventDefault(); e.stopPropagation(); }
+    }
+    document.addEventListener('keydown', key, true);
+    o.addEventListener('click', go);
+
+    function spawnTrails(x, y, vpx, vpy, spd, dt) {
+      var dx = x - vpx, dy = y - vpy, L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+      for (var k = 0; k < 2; k++) parts.push({ x: x + (Math.random() - .5) * 5, y: y + (Math.random() - .5) * 4, vx: dx * spd * (0.8 + Math.random() * .5), vy: dy * spd * (0.8 + Math.random() * .5), life: 1, max: 0.55 + Math.random() * .35, w: 3 + Math.random() * 4 });
+    }
+
+    function render(now) {
+      var dt = Math.min(0.05, (now - last) / 1000); last = now;
+      var T = (now - T0) / 1000 * scale + off; curT = T;
+      var gather = ease(T / 2.4), rush = ease((T - 2.9) / 0.9);
+      var boost = 1 + 5 * rush * rush;
+      if (tun) { tun.frame(dt, Math.max(0.05, gather), boost); glc.style.opacity = clamp(T / 0.9 + (off ? 1 : 0), 0, 1); }
+
+      // car + trails
+      var W = w * dpr, H = h * dpr;
+      fc.setTransform(1, 0, 0, 1, 0, 0); fc.clearRect(0, 0, W, H); fc.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var vpx = w / 2, vpy = h / 2;
+      var ce = easeOut((T - 0.5) / 0.9), carW = Math.min(w * 0.46, 430), s = carW / 300;
+      var shrink = 1 - 0.5 * rush * rush;
+      var cx = w / 2 + Math.sin(T * 1.3) * 14 * s, cy = h * 0.9 + (1 - ce) * h * 0.45 - rush * h * 0.16 + Math.sin(T * 17) * 1.6;
+      var sc = s * shrink;
+      if (ce > 0.02) {
+        var carY = cy, spd = (160 + 140 * gather) * (1 + 3 * rush) * (h / 760);
+        [-102, 102].forEach(function (lx) { spawnTrails(cx + lx * sc, carY - 70 * sc, vpx, vpy, spd, dt); });
+        if (now - lastSmoke > 70) { lastSmoke = now; [-74, 74].forEach(function (lx) { smoke.push({ x: cx + lx * sc, y: carY - 28 * sc, vx: lx * 0.25 + (Math.random() - .5) * 20, vy: 30 + Math.random() * 30, r: 5 * sc + 2, life: 1 }); }); }
+      }
+      // light trails
+      fc.save(); fc.globalCompositeOperation = 'lighter'; fc.lineCap = 'round';
+      for (var i = parts.length - 1; i >= 0; i--) {
+        var p = parts[i]; p.life -= dt / p.max; if (p.life <= 0) { parts.splice(i, 1); continue; }
+        var ox = p.x, oy = p.y; p.vx *= 1 + dt * 1.8; p.vy *= 1 + dt * 1.8; p.x += p.vx * dt; p.y += p.vy * dt;
+        var tail = 0.08 + 0.06 * boost;
+        fc.strokeStyle = 'rgba(255,42,42,' + (0.8 * p.life) + ')'; fc.lineWidth = p.w * (1 + (1 - p.life) * 1.5);
+        fc.beginPath(); fc.moveTo(p.x - p.vx * tail, p.y - p.vy * tail); fc.lineTo(p.x, p.y); fc.stroke();
+        fc.strokeStyle = 'rgba(255,230,200,' + (0.9 * p.life) + ')'; fc.lineWidth = Math.max(1, p.w * 0.35);
+        fc.beginPath(); fc.moveTo(p.x - p.vx * tail * 0.7, p.y - p.vy * tail * 0.7); fc.lineTo(p.x, p.y); fc.stroke();
+      }
+      fc.restore();
+      if (ce > 0.02) { fc.save(); fc.translate(cx, cy); fc.scale(sc, sc); drawCar(fc, 24 + 20 * Math.sin(T * 6)); fc.restore(); }
+      // exhaust smoke (comic puffs)
+      for (var j = smoke.length - 1; j >= 0; j--) {
+        var m = smoke[j]; m.life -= dt / 0.9; if (m.life <= 0) { smoke.splice(j, 1); continue; }
+        m.x += m.vx * dt; m.y += m.vy * dt; m.vy *= 1 + dt; m.r += dt * 46 * sc;
+        fc.globalAlpha = 0.7 * m.life; fc.fillStyle = '#fffdf8'; fc.strokeStyle = '#000'; fc.lineWidth = 2.5;
+        fc.beginPath(); fc.arc(m.x, m.y, m.r, 0, TAU); fc.fill(); fc.stroke();
+      }
+      fc.globalAlpha = 1;
+      // rush speed lines
+      if (rush > 0.01) {
+        fc.strokeStyle = 'rgba(255,253,248,' + (0.75 * rush) + ')'; fc.lineWidth = 2;
+        for (var q = 0; q < 70; q++) {
+          var a = (q / 70) * TAU + T * 0.4, r0 = Math.max(w, h) * (0.12 + ((q * 37) % 100) / 100 * 0.25), r1 = r0 + Math.max(w, h) * (0.25 + ((q * 53) % 100) / 100 * 0.45);
+          fc.beginPath(); fc.moveTo(vpx + Math.cos(a) * r0, vpy + Math.sin(a) * r0); fc.lineTo(vpx + Math.cos(a) * r1, vpy + Math.sin(a) * r1); fc.stroke();
+        }
+      }
+      if (T > 0.9 && !tagged) { tagged = true; carTag.style.transition = 'opacity .4s'; carTag.style.opacity = 1; }
+      // title burst
+      if (T >= 1.9 && !burst) {
+        burst = true;
+        title.animate([{ transform: 'translate(-50%,-50%) scale(0) rotate(-14deg)' }, { transform: 'translate(-50%,-50%) scale(1.18) rotate(-4deg)', offset: .6 }, { transform: 'translate(-50%,-50%) scale(1) rotate(-6deg)' }], { duration: 480, easing: 'cubic-bezier(.2,1.2,.4,1)', fill: 'forwards' });
+      }
+      if (burst && rush > 0) { title.style.opacity = 1 - rush; title.style.filter = 'none'; }
+      // flash + reveal
+      if (mode === 'leave') {
+        if (T >= 3.0) { var fl = clamp((T - 3.0) / 0.25, 0, 1); flash.style.opacity = fl; if (fl >= 1) { go(); } }
+      } else {
+        var fo;
+        if (T < 3.6) fo = fromIndex ? clamp(1 - (T - off) / 0.5, 0, 1) : 0;
+        else if (T < 3.75) fo = clamp((T - 3.6) / 0.15, 0, 1);
+        else fo = clamp(1 - (T - 3.8) / 0.35, 0, 1);
+        flash.style.opacity = fo;
+        if (T > 3.8) {
+          var re = ease((T - 3.8) / 0.95), R = re * (Math.hypot(w, h) / 2 + 80);
+          o.style.webkitMaskImage = o.style.maskImage = 'radial-gradient(circle at 50% 50%, transparent ' + R + 'px, #000 ' + (R + 2) + 'px)';
+          ring.style.opacity = re < 1 ? 1 : 0; ring.style.width = ring.style.height = (R * 2) + 'px';
+          if (re >= 1) { finish(); return; }
+        }
+      }
+      raf = requestAnimationFrame(render);
+    }
+
+    function startTunnel() {
+      try { tun = new Tunnel(glc, 'Bangers, Impact, "Arial Black", sans-serif'); } catch (e) { tun = null; }
+      fit();
+      T0 = performance.now(); last = T0;
+      raf = requestAnimationFrame(render);
+    }
+    fit();
+    loadFont().then(function () { if (!done) startTunnel(); });
+  }
+
+  /* -------------------------------------------------------------- public ---- */
+  var reduce = function () { return window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; };
+  window.FTV = {
+    leave: function (url) {
+      if (reduce() || active) return true;
+      try { Show('leave', url, false); return false; } catch (e) { return true; }
+    },
+    arrive: function () {
+      var from = false;
+      try { from = sessionStorage.getItem('ftv-from') === '1'; sessionStorage.removeItem('ftv-from'); } catch (e) {}
+      if (reduce()) return;
+      try { Show('arrive', null, from); } catch (e) {}
+    }
+  };
+})();
+
+</script>
+<script>FTV.arrive()</script>
+
 <title>Fly to Victory – Game Design Document</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Patrick+Hand&display=swap" rel="stylesheet">
